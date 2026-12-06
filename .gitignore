@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# User settings, rides, logs (keep the example file)
+nastavitve.yaml
+voznje/**/*.fit
+voznje/**/*.json
+!voznje/.gitkeep
+treningi/.izbrisani/
+
+# Build / app bundles
+*.app/
+dist/
+build/
+out/
+*.apk
+*.jks
+
+# OS / editors
+.DS_Store
+*.log
+.idea/
+.vscode/
+*~

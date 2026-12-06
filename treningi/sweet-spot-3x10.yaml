@@ -1,0 +1,26 @@
+# Trening: Sweet spot 3x10
+ime: Sweet spot 3x10
+opis: 3 x 10 min pri 90 % FTP s 5 min počitka.
+koraki:
+  - tip: rampa
+    ime: Ogrevanje
+    trajanje: 10m
+    od: 50%
+    do: 75%
+  - tip: ponovi         # blok ponovitev (intervali)
+    krat: 3
+    koraki:
+      - tip: stalno
+        ime: Sweet spot
+        trajanje: 10m
+        moc: 90%
+        kadenca: 90     # neobvezno: namig za kadenco
+      - tip: stalno
+        ime: Počitek
+        trajanje: 5m
+        moc: 55%
+  - tip: rampa
+    ime: Ohlajanje
+    trajanje: 5m
+    od: 65%
+    do: 45%

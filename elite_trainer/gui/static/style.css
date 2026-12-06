@@ -1,0 +1,180 @@
+:root{--oz:#111418;--oz2:#1a1f26;--oz3:#232a33;--rob:#2e3742;--tekst:#e8edf2;--siv:#93a1b0;
+--modra:#3b82f6;--zelena:#22c55e;--rumena:#eab308;--oranzna:#f97316;--rdeca:#ef4444;--poud:#ff6b2c}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--oz);color:var(--tekst);
+font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;font-size:14px}
+body{display:flex}
+aside{width:210px;background:var(--oz2);border-right:1px solid var(--rob);display:flex;flex-direction:column;padding:16px 10px}
+.logo{font-size:20px;font-weight:700;padding:4px 10px 18px}
+.logo-krog{background:var(--poud);border-radius:8px;padding:2px 6px;margin-right:4px}
+nav a{display:block;color:var(--siv);text-decoration:none;padding:10px 12px;border-radius:8px;margin:2px 0;font-weight:500}
+nav a:hover{background:var(--oz3);color:var(--tekst)}
+nav a.aktiven{background:var(--poud);color:#fff}
+.stranska-naprave{margin-top:auto;font-size:13px;color:var(--siv);padding:10px}
+.stranska-naprave div{margin:6px 0}
+.stranska-naprave small{display:block;margin-left:18px;color:var(--siv)}
+main{flex:1;overflow:auto;padding:0 26px 30px}
+header{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--oz);padding:16px 0;z-index:5}
+h1{font-size:24px;margin:0}
+h2{font-size:17px;margin:0 0 12px}
+.ftp-kontrola{background:var(--oz2);border:1px solid var(--rob);border-radius:10px;padding:6px 10px;font-weight:600;display:flex;gap:8px;align-items:center}
+#ftp-vrednost{font-size:18px;min-width:36px;text-align:center}
+.zaslon{display:none}.zaslon.aktiven{display:block}
+.skrito{display:none!important}
+.gumb{background:var(--oz3);color:var(--tekst);border:1px solid var(--rob);border-radius:8px;padding:8px 14px;font-size:14px;cursor:pointer;font-weight:500}
+.gumb:hover{border-color:var(--siv)}
+.gumb:disabled{opacity:.45;cursor:default}
+.gumb.glavni{background:var(--poud);border-color:var(--poud);color:#fff}
+.gumb.nevaren{color:#ffb4b4;border-color:#6b2a2a}
+.gumb.majhen{padding:2px 9px}
+.gumb.velik{padding:14px 22px;font-size:17px}
+.gumb.mini{padding:3px 8px;font-size:12px}
+.vrstica-orodij{display:flex;gap:10px;margin-bottom:16px;align-items:center;flex-wrap:wrap}
+.vrsta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.kartica{background:var(--oz2);border:1px solid var(--rob);border-radius:14px;padding:16px;margin-bottom:16px}
+.mreza-kartic{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
+.mreza-kartic.dve{grid-template-columns:1fr 1fr}
+.trening-kartica h3{margin:0 0 4px;font-size:16px}
+.trening-kartica .opis{color:var(--siv);font-size:12px;min-height:16px}
+.graf{width:100%;height:90px;display:block;margin:10px 0;border-radius:8px;background:#0c0f13}
+.graf.velik{height:230px}
+.metrike{display:flex;gap:18px;flex-wrap:wrap;color:var(--siv)}
+.metrike b{color:var(--tekst);font-size:15px}
+.metrike.velike b{font-size:22px}
+.metrike.velike div{min-width:110px}
+.napaka{color:var(--rdeca);margin-top:8px;min-height:18px}
+input,select{background:var(--oz);color:var(--tekst);border:1px solid var(--rob);border-radius:7px;padding:7px 9px;font-size:14px}
+input:focus,select:focus{outline:none;border-color:var(--poud)}
+label{display:block;color:var(--siv);font-size:12px;margin-bottom:10px}
+label input,label select{display:block;width:100%;margin-top:4px}
+label.stikalo{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--tekst);margin:8px 0}
+label.stikalo input{width:auto;margin:0}
+.urejevalnik{display:grid;grid-template-columns:minmax(420px,1fr) minmax(420px,1.1fr);gap:20px}
+.ur-desno{position:sticky;top:70px;align-self:start}
+.dodaj-gumbi{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.korak{background:var(--oz2);border:1px solid var(--rob);border-left:5px solid var(--modra);border-radius:10px;padding:10px;margin-bottom:8px}
+.korak .glava{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-weight:600}
+.korak .polja{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
+.korak .polja label{margin:0;width:auto}
+.korak .polja input{width:86px}
+.korak .polja input.ime{width:130px}
+.enota-polje{display:flex;gap:4px;align-items:center}
+.enota-polje input{width:72px!important}
+.enota-polje span{margin-top:4px;color:var(--siv);font-weight:600}
+.enota-polje select{margin-top:4px;padding:7px 4px}
+.korak.ponovi{border-left-color:var(--poud);background:#1d1f25}
+.korak .notranji{margin:8px 0 0 14px}
+.korak .orodja button{margin-left:3px}
+.kompaktno{margin-top:12px;color:var(--siv)}
+.kompaktno input{flex:1;min-width:260px}
+.namig{color:var(--siv);font-size:12px}
+code{background:var(--oz3);padding:1px 5px;border-radius:4px;color:#ffc9a8}
+.priprava{max-width:760px}
+.priprava select{max-width:420px}
+.korak-vrstica{display:flex;justify-content:space-between;gap:16px;background:var(--oz2);border:1px solid var(--rob);border-radius:14px;padding:14px 18px;margin-bottom:14px}
+.korak-ime{font-size:20px;font-weight:600;margin-top:4px}
+.korak-vrstica .desno{text-align:right;color:var(--siv)}
+.oznaka{color:var(--siv);font-size:11px;letter-spacing:.08em;font-weight:600}
+.ploscice{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+.ploscica{background:var(--oz2);border:1px solid var(--rob);border-radius:14px;padding:12px 16px}
+.ploscica .vrednost{font-size:44px;font-weight:700;line-height:1.1;margin:4px 0;font-variant-numeric:tabular-nums}
+.ploscica.moc{border-color:var(--poud)}
+.ploscica.moc .vrednost{font-size:56px}
+.ploscica .pod{color:var(--siv)}
+.ploscica .pod b{color:var(--tekst);font-size:18px}
+.rdeca{color:#ff6b6b}
+.napredek{height:8px;background:var(--oz3);border-radius:4px;overflow:hidden;margin-top:10px}
+.napredek div{height:100%;background:var(--poud);width:0}
+.gumbi-voznje{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+.pika{display:inline-block;width:10px;height:10px;border-radius:50%;background:#555;margin-right:6px;vertical-align:middle}
+.pika.velika{width:14px;height:14px}
+.pika.povezan{background:var(--zelena);box-shadow:0 0 8px var(--zelena)}
+.pika.povezujem,.pika.obnavljam{background:var(--rumena);animation:utrip 1s infinite}
+.pika.ni{background:#555}
+.pika.napaka{background:var(--rdeca)}
+@keyframes utrip{50%{opacity:.3}}
+.naprava .stanje{font-size:16px;margin-bottom:6px}
+.naprava .podatki{color:var(--siv);min-height:40px}
+.naprava .podatki b{color:var(--tekst);font-size:20px}
+.najdena{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--rob)}
+.namigi{color:var(--siv);font-size:13px;line-height:1.6}
+.tabela{width:100%;border-collapse:collapse;background:var(--oz2);border-radius:12px;overflow:hidden}
+.tabela th{text-align:left;color:var(--siv);font-size:12px;font-weight:600;padding:10px;border-bottom:1px solid var(--rob)}
+.tabela td{padding:9px 10px;border-bottom:1px solid var(--rob)}
+.tabela a{color:#8ab4ff}
+.znacka{font-size:12px;padding:2px 8px;border-radius:10px;background:var(--oz3);color:var(--siv);margin-left:8px;font-weight:500}
+.znacka.da{background:#14381f;color:#7ee2a0}
+.obrazec{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.sporocilo-obrazca{min-height:18px;margin-top:6px}
+.nalaganje-vrstica{display:flex;gap:12px;margin:14px 0;flex-wrap:wrap;align-items:center}
+#obvestila{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:50;max-width:420px}
+.obvestilo{background:var(--oz3);border:1px solid var(--rob);border-left:4px solid var(--modra);padding:10px 14px;border-radius:8px;box-shadow:0 6px 24px #0008;animation:pojav .2s}
+.obvestilo.uspeh{border-left-color:var(--zelena)}.obvestilo.napaka{border-left-color:var(--rdeca)}.obvestilo.opozorilo{border-left-color:var(--rumena)}
+@keyframes pojav{from{transform:translateY(10px);opacity:0}}
+@media (max-width:1100px){.ploscice{grid-template-columns:repeat(2,1fr)}.urejevalnik,.mreza-kartic.dve{grid-template-columns:1fr}}
+
+.modal-ozadje{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:100}
+.modal{min-width:380px;max-width:520px}
+.modal p{font-size:16px;margin-top:0}
+.modal input{width:100%;margin-bottom:8px}
+.trening-kartica .vrsta .gumb{padding:6px 10px;font-size:13px}
+
+/* --- knjižnica treningov */
+.razdelek-glava{display:flex;align-items:center;gap:12px;margin:4px 0 14px;flex-wrap:wrap}
+.razdelek-glava h2{margin:0;margin-right:6px}
+.knjiznica-glava{margin-top:30px;padding-top:18px;border-top:1px solid var(--rob)}
+.zavihki{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.zavihek{background:var(--oz2);color:var(--siv);border:1px solid var(--rob);border-radius:20px;padding:8px 16px;font-size:14px;cursor:pointer;font-weight:600}
+.zavihek small{opacity:.7;margin-left:4px}
+.zavihek:hover{color:var(--tekst)}
+.zavihek.aktiven{background:var(--modra);border-color:var(--modra);color:#fff}
+.trening-kartica.knjiznica{background:#171c23}
+.znacka.test{background:#3a2a10;color:#ffcf7a}
+.sirok{grid-column:1/-1;margin:0}
+/* --- vožnja */
+.cakanje{display:flex;justify-content:space-between;align-items:center;gap:20px;background:linear-gradient(90deg,#1d2a3d,#1a1f26);
+  border:2px solid var(--modra);border-radius:14px;padding:18px 22px;margin-bottom:14px}
+.cakanje-naslov{font-size:26px;font-weight:700;margin-bottom:6px}
+.cakanje-desno{display:flex;align-items:center;gap:12px}
+.cakanje-stevec{font-size:30px;font-weight:700;min-width:90px;text-align:right;font-variant-numeric:tabular-nums}
+.cakanje-pike{display:flex;gap:8px;margin-top:12px}
+.cakanje-pike span{width:22px;height:22px;border-radius:50%;background:var(--oz3);border:1px solid var(--rob)}
+.cakanje-pike span.da{background:var(--zelena);border-color:var(--zelena);box-shadow:0 0 10px var(--zelena)}
+.prosta .samo-trening{display:none!important}
+.prosta .ploscice{grid-template-columns:repeat(3,1fr)}
+.cona-znacka{display:inline-block;color:#111;border-radius:6px;padding:0 6px;margin-left:6px;font-size:12px;letter-spacing:0}
+.ploscica.moc{border-width:3px;border-color:var(--rob);transition:border-color .2s}
+.ploscica.moc.v-cilju{border-color:var(--zelena)}
+.ploscica.moc.izven-cilja{border-color:var(--rdeca)}
+.ploscica .cilj-vrstica{font-size:22px}
+.ploscica .cilj-vrstica b{font-size:34px}
+.ploscica.moc.v-cilju .cilj-vrstica b{color:var(--zelena)}
+.ploscica.moc.izven-cilja .cilj-vrstica b{color:var(--rdeca)}
+.ploscica .cilj-kad b{font-size:26px}
+.pasica{background:#13233a;border:2px solid var(--modra);border-radius:14px;padding:12px 18px;margin-bottom:14px;animation:pojav .3s}
+.pasica-naslov{font-size:16px;font-weight:700;margin-bottom:8px}
+.pasica-podatki{display:flex;gap:40px;flex-wrap:wrap}
+.pasica-podatki div{display:flex;flex-direction:column}
+.pasica-podatki span{color:var(--siv);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.pasica-podatki b{font-size:34px}
+.pasica-podatki small{color:var(--siv)}
+.graf-kartica{background:#0c0f13}
+.graf.zwift{height:280px;background:#0a0d11}
+.stat-kartice{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:6px}
+.stat{display:flex;align-items:center;gap:12px;background:var(--oz2);border:1px solid var(--rob);border-radius:10px;padding:8px 14px}
+.stat .ikona{font-size:24px;width:26px;text-align:center}
+.stat b{font-size:20px;font-variant-numeric:tabular-nums}
+.stat small{color:var(--siv);font-size:11px}
+.stikala-crt{display:flex;gap:10px;justify-content:center;margin-top:4px}
+.stikalo-crte{background:#1b2230;color:#6b7686;border:1px solid var(--rob);border-radius:8px;padding:8px 18px;font-size:14px;font-weight:600;cursor:pointer}
+.stikalo-crte.aktiven{background:var(--modra);border-color:var(--modra);color:#fff}
+.tabela.kompaktna td,.tabela.kompaktna th{padding:6px 10px}
+.tabela.kompaktna small{color:var(--siv)}
+#vz-intervali{margin-top:16px}
+#vz-intervali h3,#konec-intervali h3{margin:0 0 10px;font-size:15px}
+.ftp-test{background:#2a2110;border:2px solid #d9a33a;border-radius:12px;padding:14px 18px;margin:14px 0}
+.ftp-test h3{margin:0 0 8px}
+.ftp-rezultat{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+.ftp-rezultat b{font-size:44px;color:#ffcf7a}
+.ftp-rezultat span{color:var(--siv)}
+@media (max-width:1100px){.stat-kartice{grid-template-columns:1fr}}

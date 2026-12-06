@@ -1,0 +1,5 @@
+# Trening: VO2max 5x4
+# Ta trening je zapisan v kompaktni obliki (ena vrstica). Oklepaji z "5x(...)" pomenijo ponovitve.
+ime: VO2max 5x4
+opis: 5 x 4 min pri 115 % FTP, 4 min počitka.
+kompaktno: "ramp 10m 45%-70%; 3m 85%; 3m 55%; 5x(4m 115%; 4m 50%); ramp 7m 60%-40%"

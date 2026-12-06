@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trenažer</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="icon" href="data:,">
+<script>window.ZETON = "__ZETON__";</script>
+</head>
+<body>
+<aside id="stranska">
+  <div class="logo"><span class="logo-krog">⚡</span> Trenažer</div>
+  <nav>
+    <a href="#treningi" data-zaslon="treningi">🏋️ Treningi</a>
+    <a href="#urejevalnik" data-zaslon="urejevalnik">✏️ Urejevalnik</a>
+    <a href="#voznja" data-zaslon="voznja">🚴 Vožnja</a>
+    <a href="#naprave" data-zaslon="naprave">📡 Naprave</a>
+    <a href="#voznje" data-zaslon="voznje">📈 Vožnje</a>
+    <a href="#nastavitve" data-zaslon="nastavitve">⚙️ Nastavitve</a>
+  </nav>
+  <div class="stranska-naprave">
+    <div><span class="pika" id="pika-tr"></span> Suito <small id="mini-tr"></small></div>
+    <div><span class="pika" id="pika-hr"></span> HRM-Pro <small id="mini-hr"></small></div>
+  </div>
+</aside>
+
+<main>
+  <header>
+    <h1 id="naslov">Treningi</h1>
+    <div class="ftp-kontrola" title="Tvoj FTP – uporablja se za % FTP, IF in TSS">
+      FTP
+      <button class="gumb majhen" id="ftp-minus">−</button>
+      <span id="ftp-vrednost">—</span> W
+      <button class="gumb majhen" id="ftp-plus">+</button>
+    </div>
+  </header>
+
+  <!-- 1) TRENINGI -->
+  <section id="s-treningi" class="zaslon">
+    <div class="razdelek-glava">
+      <h2>Moji treningi</h2>
+      <button class="gumb glavni" id="nov-trening">+ Nov trening</button>
+      <button class="gumb" id="prosta-voznja">🚴 Prosta vožnja</button>
+    </div>
+    <div id="seznam-treningov" class="mreza-kartic"></div>
+    <div class="razdelek-glava knjiznica-glava">
+      <h2>Knjižnica treningov</h2>
+      <span class="namig">v % FTP – samodejno prilagojeni tvojemu FTP</span>
+    </div>
+    <div id="kategorije" class="zavihki"></div>
+    <div id="seznam-knjiznice" class="mreza-kartic"></div>
+  </section>
+
+  <!-- 2) UREJEVALNIK -->
+  <section id="s-urejevalnik" class="zaslon">
+    <div class="urejevalnik">
+      <div class="ur-levo">
+        <label>Ime treninga <input id="ur-ime" type="text" placeholder="npr. Cona 2 60min"></label>
+        <label>Opis <input id="ur-opis" type="text" placeholder="neobvezno"></label>
+        <div class="dodaj-gumbi">
+          <button class="gumb" data-dodaj="rampa_gor">↗ Rampa gor</button>
+          <button class="gumb" data-dodaj="stalno">▬ Stalna moč</button>
+          <button class="gumb" data-dodaj="rampa_dol">↘ Rampa dol</button>
+          <button class="gumb" data-dodaj="ponovi">🔁 Intervali</button>
+          <button class="gumb" data-dodaj="prosto">⛰ Prosto (naklon)</button>
+          <button class="gumb" data-dodaj="upor">⚙ Upor</button>
+        </div>
+        <div id="ur-koraki"></div>
+        <details class="kompaktno">
+          <summary>Vnos v eni vrstici</summary>
+          <p class="namig">npr. <code>ramp 5m 100W-150W; 52m 150W; 5x(4m 240W, 4m 105W); 30s 300W; ramp 3m 150W-100W</code></p>
+          <div class="vrsta"><input id="ur-kompaktno" type="text"><button class="gumb" id="ur-uporabi-kompaktno">Uporabi</button></div>
+        </details>
+      </div>
+      <div class="ur-desno">
+        <div class="kartica">
+          <canvas id="ur-graf" class="graf velik"></canvas>
+          <div id="ur-metrike" class="metrike"></div>
+          <div id="ur-napaka" class="napaka"></div>
+        </div>
+        <div class="vrstica-orodij">
+          <button class="gumb glavni" id="ur-shrani">💾 Shrani</button>
+          <button class="gumb" id="ur-kopiraj">⧉ Kopiraj</button>
+          <button class="gumb nevaren" id="ur-izbrisi">🗑 Izbriši</button>
+          <button class="gumb" id="ur-vozi">🚴 Vozi ta trening</button>
+          <button class="gumb" id="ur-nov">+ Nov</button>
+        </div>
+        <p class="namig">Moč vpiši v vatih. Trajanje vpiši kot število in izberi minute ali sekunde. Treningi v % FTP se pretvorijo v vate po tvojem FTP.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3) VOŽNJA -->
+  <section id="s-voznja" class="zaslon">
+    <div id="voznja-priprava" class="kartica priprava">
+      <h2>Nova vožnja</h2>
+      <label>Trening <select id="vz-trening"></select></label>
+      <canvas id="vz-predogled" class="graf"></canvas>
+      <p class="namig" id="vz-opis"></p>
+      <div class="vrsta">
+        <label class="stikalo"><input type="checkbox" id="vz-sim"> Simulacija (brez trenažerja)</label>
+        <select id="vz-pospesek" title="hitrost simulacije">
+          <option value="1">1× (realni čas)</option><option value="10">10×</option><option value="60">60×</option>
+        </select>
+        <label class="stikalo"><input type="checkbox" id="vz-brez-hr"> brez srčnega utripa</label>
+      </div>
+      <button class="gumb glavni velik" id="vz-zacni">▶ Začni vožnjo</button>
+      <p class="namig">Po kliku se trening začne sam, ko 5 sekund neprekinjeno goniš (ali klikni »Začni takoj«).</p>
+      <p class="namig" id="vz-namig"></p>
+    </div>
+
+    <div id="voznja-poteka" class="skrito">
+      <div id="vz-cakanje" class="cakanje skrito">
+        <div>
+          <div class="cakanje-naslov">🚴 Začni goniti za začetek …</div>
+          <div class="namig">Trening in snemanje se začneta sama po 5 s neprekinjenega vrtenja (moč &gt; 15 W ali kadenca &gt; 20 rpm).</div>
+          <div class="cakanje-pike" id="vz-cakanje-pike"></div>
+        </div>
+        <div class="cakanje-desno">
+          <div class="cakanje-stevec" id="vz-cakanje-stevec"></div>
+          <button class="gumb glavni velik" id="vz-takoj">▶ Začni takoj</button>
+          <button class="gumb" id="vz-preklici">Prekliči</button>
+        </div>
+      </div>
+      <div class="korak-vrstica samo-trening">
+        <div><span class="oznaka">KORAK <span id="vz-st-koraka"></span></span><div id="vz-korak" class="korak-ime"></div></div>
+        <div class="desno"><span class="oznaka">NASLEDNJI</span><div id="vz-naslednji"></div></div>
+      </div>
+      <div id="vz-pasica" class="pasica skrito"></div>
+      <div class="ploscice">
+        <div class="ploscica moc" id="k-moc"><span class="oznaka">MOČ <span class="cona-znacka" id="t-cona"></span></span>
+          <div class="vrednost" id="t-moc">—</div><div class="pod cilj-vrstica" id="t-cilj-vrsta">cilj <b id="t-cilj">—</b></div></div>
+        <div class="ploscica"><span class="oznaka">SRČNI UTRIP</span><div class="vrednost rdeca" id="t-hr">—</div><div class="pod" id="t-hr-pod">/min</div></div>
+        <div class="ploscica"><span class="oznaka">KADENCA</span><div class="vrednost" id="t-kad">—</div><div class="pod cilj-kad" id="t-kad-pod">rpm</div></div>
+        <div class="ploscica"><span class="oznaka">HITROST</span><div class="vrednost" id="t-hitr">—</div><div class="pod" id="t-razd">km/h</div></div>
+        <div class="ploscica samo-trening"><span class="oznaka">KORAK – ŠE</span><div class="vrednost" id="t-korak-se">—</div><div class="napredek"><div id="t-korak-bar"></div></div></div>
+        <div class="ploscica"><span class="oznaka">SKUPAJ</span><div class="vrednost" id="t-skupaj">—</div><div class="pod" id="t-skupaj-pod"></div></div>
+        <div class="ploscica"><span class="oznaka">ENERGIJA</span><div class="vrednost" id="t-kcal">—</div><div class="pod" id="t-kj">kcal</div></div>
+        <div class="ploscica samo-trening"><span class="oznaka">ODMIK MOČI</span><div class="vrednost" id="t-odmik">±0 W</div><div class="pod" id="t-status"></div></div>
+      </div>
+      <div class="kartica graf-kartica">
+        <div class="stat-kartice">
+          <div class="stat"><span class="ikona" style="color:#fff">⚡</span><div><span class="oznaka">MOČ</span>
+            <div><small>MAX</small> <b id="st-moc-max">—</b> <small>AVG</small> <b id="st-moc-avg">—</b> <small>W</small></div></div></div>
+          <div class="stat"><span class="ikona" style="color:#22d3ee">⟳</span><div><span class="oznaka">KADENCA</span>
+            <div><small>MAX</small> <b id="st-kad-max">—</b> <small>AVG</small> <b id="st-kad-avg">—</b> <small>rpm</small></div></div></div>
+          <div class="stat"><span class="ikona" style="color:#ef4444">♥</span><div><span class="oznaka">SRČNI UTRIP</span>
+            <div><small>MAX</small> <b id="st-hr-max">—</b> <small>AVG</small> <b id="st-hr-avg">—</b> <small>/min</small></div></div></div>
+        </div>
+        <canvas id="vz-graf" class="graf velik zwift"></canvas>
+        <div class="stikala-crt">
+          <button class="stikalo-crte" data-crta="moc">⚡ Moč</button>
+          <button class="stikalo-crte" data-crta="kad">⟳ Kadenca</button>
+          <button class="stikalo-crte" data-crta="hr">♥ Srčni utrip</button>
+        </div>
+      </div>
+      <div class="gumbi-voznje">
+        <button class="gumb velik" id="vz-premor">⏸ Premor</button>
+        <button class="gumb velik samo-trening" id="vz-naslednji-gumb">⏭ Naslednji</button>
+        <button class="gumb velik samo-trening" id="vz-minus">−5 W</button>
+        <button class="gumb velik samo-trening" id="vz-plus">+5 W</button>
+        <button class="gumb velik nevaren" id="vz-konec">⏹ Konec</button>
+      </div>
+      <div id="vz-intervali" class="kartica skrito">
+        <h3>Zaključeni intervali</h3>
+        <table class="tabela kompaktna" id="vz-intervali-tabela"></table>
+      </div>
+    </div>
+
+    <div id="voznja-konec" class="kartica skrito">
+      <h2>✅ Vožnja končana</h2>
+      <div id="konec-povzetek" class="metrike velike"></div>
+      <div id="konec-ftp" class="ftp-test skrito"></div>
+      <div id="konec-intervali" class="skrito"><h3>Intervali</h3><table class="tabela kompaktna" id="konec-intervali-tabela"></table></div>
+      <p class="namig" id="konec-datoteka"></p>
+      <button class="gumb" id="konec-nova">Nova vožnja</button>
+    </div>
+  </section>
+
+  <!-- 4) NAPRAVE -->
+  <section id="s-naprave" class="zaslon">
+    <div class="mreza-kartic dve">
+      <div class="kartica naprava">
+        <h2><span class="pika velika" id="nap-pika-tr"></span> Elite Suito</h2>
+        <div class="stanje" id="nap-stanje-tr"></div>
+        <div class="podatki" id="nap-podatki-tr"></div>
+        <div class="vrsta">
+          <button class="gumb glavni" data-povezi="trenazer">Poveži</button>
+          <button class="gumb" data-prekini="trenazer">Prekini</button>
+          <button class="gumb" data-pozabi="trenazer">Pozabi napravo</button>
+        </div>
+      </div>
+      <div class="kartica naprava">
+        <h2><span class="pika velika" id="nap-pika-hr"></span> Garmin HRM-Pro</h2>
+        <div class="stanje" id="nap-stanje-hr"></div>
+        <div class="podatki" id="nap-podatki-hr"></div>
+        <div class="vrsta">
+          <button class="gumb glavni" data-povezi="hr">Poveži</button>
+          <button class="gumb" data-prekini="hr">Prekini</button>
+          <button class="gumb" data-pozabi="hr">Pozabi napravo</button>
+        </div>
+      </div>
+    </div>
+    <div class="kartica">
+      <div class="vrsta"><h2>Najdene naprave</h2><button class="gumb" id="nap-isci">🔍 Išči naprave</button></div>
+      <div id="nap-najdene"></div>
+      <ul class="namigi">
+        <li>Suito: zavrti pedala, da se zbudi. Zapri Zwift / MyWhoosh / My E-Training.</li>
+        <li>HRM-Pro: <b>navlaži elektrodi</b> in si ga nadeni. Ne sme biti hkrati povezan prek Bluetootha z drugo aplikacijo (ANT+ do ure ne moti).</li>
+        <li>Če se nič ne najde: Sistemske nastavitve → Zasebnost in varnost → Bluetooth → dovoli aplikaciji <b>Trenažer</b>.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 5) VOŽNJE -->
+  <section id="s-voznje" class="zaslon">
+    <div class="vrstica-orodij">
+      <label class="stikalo"><input type="checkbox" id="vo-sim"> pokaži simulacije</label>
+      <button class="gumb" id="vo-mapa">📂 Odpri mapo voženj</button>
+    </div>
+    <table class="tabela"><thead><tr>
+      <th>Datum</th><th>Trening</th><th>Čas</th><th>Moč / NP</th><th>TSS</th><th>kcal</th><th>Utrip</th>
+    </tr></thead><tbody id="vo-tabela"></tbody></table>
+  </section>
+
+  <!-- 6) NASTAVITVE -->
+  <section id="s-nastavitve" class="zaslon">
+    <div class="kartica" style="max-width:36rem">
+        <h2>Kolesar</h2>
+        <div class="obrazec">
+          <label>FTP (W) <input id="na-ftp" type="number" min="50" max="600"></label>
+          <label>Teža (kg) <input id="na-teza" type="number" min="30" max="250" step="0.1"></label>
+          <label>Starost (neobvezno) <input id="na-starost" type="number" min="10" max="100"></label>
+          <label>Spol (neobvezno)
+            <select id="na-spol"><option value="">—</option><option value="m">moški</option><option value="ž">ženska</option></select></label>
+          <label>Vrsta aktivnosti
+            <select id="na-vrsta"><option value="indoor_cycling">Kolesarjenje v zaprtem (trenažer)</option>
+            <option value="virtual_activity">Virtualna vožnja</option></select></label>
+          <label class="stikalo"><input type="checkbox" id="na-uporabi-hr"> Uporabljaj merilec srčnega utripa</label>
+        </div>
+        <p class="namig">Starost in spol izboljšata oceno kalorij (iz utripa). Brez njiju: kcal ≈ kJ.</p>
+        <button class="gumb glavni" id="na-shrani">💾 Shrani nastavitve</button>
+        <p class="namig" id="na-poti"></p>
+    </div>
+  </section>
+</main>
+<div id="obvestila"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

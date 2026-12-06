@@ -1,0 +1,26 @@
+# Trening: Prosto z naklonom
+# Primer korakov brez ERG: "prosto" (simulacija naklona) in "upor" (fiksni upor v %).
+ime: Prosto z naklonom
+opis: Prosta vožnja, kratki pospeški v ERG, nato klanec in fiksni upor.
+koraki:
+  - tip: prosto
+    ime: Ogrevanje
+    trajanje: 10m
+    naklon: 0
+  - tip: ponovi
+    krat: 3
+    koraki:
+      - {tip: stalno, ime: Pospešek, trajanje: 1m, moc: 120%, kadenca: 100}
+      - {tip: stalno, ime: Počitek, trajanje: 4m, moc: 55%}
+  - tip: prosto
+    ime: Klanec
+    trajanje: 8m
+    naklon: 4
+  - tip: upor
+    trajanje: 5m
+    upor: 30
+  - tip: rampa
+    ime: Ohlajanje
+    trajanje: 5m
+    od: 60%
+    do: 40%

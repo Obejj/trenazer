@@ -1,0 +1,18 @@
+# Trening: Cona 2 60min  (kot v MyWhoosh: Ramp Up 5 min, 150 W 52 min, Ramp Down 3 min)
+# Moč lahko pišeš v vatih (150W ali 150) ali v % FTP (73%).
+ime: Cona 2 60min
+opis: Enakomerna vzdržljivostna vožnja v coni 2.
+koraki:
+  - tip: rampa          # rampa gor = ogrevanje
+    ime: Ogrevanje
+    trajanje: 5m
+    od: 50%
+    do: 73%
+  - tip: stalno         # stalna moč (ERG)
+    trajanje: 52m
+    moc: 150W
+  - tip: rampa          # rampa dol = ohlajanje
+    ime: Ohlajanje
+    trajanje: 3m
+    od: 73%
+    do: 50%

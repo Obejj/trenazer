@@ -1,0 +1,30 @@
+# Default settings for the Trenažer indoor cycling app.
+# Copied to nastavitve.yaml on first install — edit nastavitve.yaml, not this file.
+# The values below are generic examples, not a particular rider.
+
+ftp: 200                 # your FTP in watts (used for % FTP and IF/TSS)
+teza_kg: 70              # rider weight in kg (speed simulation and calorie estimate)
+# Optional: if you set both age and sex, calories are estimated more accurately
+# (average of the power-based and heart-rate-based estimates). Leave blank to skip.
+starost:                 # e.g. 40
+spol:                    # m or ž
+masa_kolesa_kg: 8        # bike + equipment (kg); total mass = rider + bike
+max_srcni_utrip: 185
+
+mapa_treningov: treningi # where workout files (.yaml) live
+mapa_vozenj: voznje      # where rides are saved (.fit)
+
+# indoor_cycling  — indoor trainer ride
+# virtual_activity — virtual ride
+vrsta_aktivnosti: indoor_cycling
+
+trenazer:
+  ime_vsebuje: ["SUITO", "Elite"]   # how the trainer is recognised during scan
+  naslov: ""                        # filled in automatically on first connection
+
+srcni_utrip:
+  uporabi: true                      # false = no heart-rate strap
+  ime_vsebuje: ["HRM-Pro", "HRM"]    # e.g. Garmin HRM-Pro
+  naslov: ""                         # filled in automatically on first connection
+
+samodejno_shrani_naslov: true        # remember the device address for next time
