@@ -6,7 +6,7 @@ koraki:
   - tip: rampa          # rampa gor = ogrevanje
     ime: Ogrevanje
     trajanje: 5m
-    od: 50%
+    od: 30%
     do: 73%
   - tip: stalno         # stalna moč (ERG)
     trajanje: 52m

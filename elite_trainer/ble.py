@@ -322,6 +322,8 @@ class FtmsTrenazer(_Povezava):
         self._kljucavnica = asyncio.Lock()
         self.razpon_upora: tuple[float, float] | None = None
         self.razpon_moci: tuple[int, int] | None = None
+        self.min_moc_javljen: int | None = None   # najmanjša ciljna moč, ki jo trenažer javi (samo informativno)
+        self.zavrnjena_moc: int | None = None     # najnižji cilj, ki ga je trenažer zavrnil (neveljaven parameter)
         self.zadnji_ukaz: tuple | None = None     # za ponovno nastavitev po obnovi
         self.napake = 0
         self._upor_2_bajta = False
@@ -343,12 +345,11 @@ class FtmsTrenazer(_Povezava):
         try:
             b = await c.read_gatt_char(SUPPORTED_POWER)
             mn, mx, _ = struct.unpack_from("<hhH", b, 0)
-            # zaščita pred nesmiselnimi vrednostmi (nekateri trenažerji javijo npr. min > max ali min > 100 W)
-            if 0 <= mn < mx and mn <= 50:
-                self.razpon_moci = (mn, mx)
-            else:
-                self.razpon_moci = (0, mx if mx > 0 else 2000)
-            log.info("FTMS razpon moči: javljeno %s–%s W, uporabljam %s", mn, mx, self.razpon_moci)
+            # Javljeni najmanjši cilj si le zapomnimo (za dnevnik in opozorilo). Ciljne moči NIKOLI ne dvigujemo
+            # na ta minimum: prej je to tiho pretvorilo npr. cilj 80 W v 100 W, zaslon pa je še vedno kazal 80 W.
+            self.min_moc_javljen = mn if mn > 0 else None
+            self.razpon_moci = (0, mx if mx > 0 else 2000)
+            log.info("FTMS razpon moči: javljeno %s–%s W, pošiljam cilje od 0 do %s W", mn, mx, self.razpon_moci[1])
         except Exception:  # noqa: BLE001
             self.razpon_moci = None
         rez = await self._ukaz(bytes([OP_REQUEST_CONTROL]))
@@ -403,7 +404,7 @@ class FtmsTrenazer(_Povezava):
         """Set Target Power (0x05). Vrne kodo rezultata (0x01 = uspeh) ali None (ni odgovora)."""
         w = max(0, int(round(w)))
         if self.razpon_moci:
-            w = max(self.razpon_moci[0], min(self.razpon_moci[1], w))
+            w = min(self.razpon_moci[1], w)          # navzgor omejimo, navzdol NE (glej _po_povezavi)
         self.zadnji_ukaz = ("moc", w)
         if not self.povezan:
             return None
@@ -414,6 +415,14 @@ class FtmsTrenazer(_Povezava):
             if await self._ukaz(bytes([OP_REQUEST_CONTROL])) == 0x01:
                 await self._ukaz(bytes([OP_START_RESUME]))
                 rez = await self._ukaz(ukaz_ciljna_moc(w))
+        if rez == 0x03 and self.min_moc_javljen and w < self.min_moc_javljen:
+            # trenažer res ne sprejme tako nizkega cilja → poskusi z njegovim najnižjim in to jasno povej
+            prej = self.zavrnjena_moc
+            self.zavrnjena_moc = w if prej is None else min(prej, w)
+            if prej is None or w < prej:
+                self.obvesti(f"⚠ Trenažer ne sprejme ciljne moči {w} W (najmanj {self.min_moc_javljen} W).")
+            log.warning("ciljna moč %s W zavrnjena (javljen minimum %s W)", w, self.min_moc_javljen)
+            rez = await self._ukaz(ukaz_ciljna_moc(self.min_moc_javljen))
         if rez != 0x01:
             log.info("ciljna moč %s W: rezultat %s", w, REZULTATI.get(rez, rez))
         return rez

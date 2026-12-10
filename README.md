@@ -17,6 +17,9 @@ The user interface is in **Slovenian**. This README is in English.
 - **Calories** (from work, optionally refined with age, sex and heart rate)
 - **Local .fit export** — rides are saved on disk only (a `.fit` file plus a small JSON summary)
 - **Simulation mode** so you can try workouts without a trainer
+- **Finish screen**: when a workout ends (or you press Konec) the app asks **Zaključi** (save) or **Nadaljuj** (keep recording / continue as free ride)
+- **Beep** every second for the last 5 s of each interval (played by the app, toggle on the ride screen)
+- **Floating mini window** (macOS app only): power, cadence and interval countdown, always on top, draggable, position remembered
 - Offset buttons (±5 W) during a workout, auto-start after a few seconds of pedalling, and a keep-awake helper on macOS
 
 ## Requirements

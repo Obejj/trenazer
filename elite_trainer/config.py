@@ -24,6 +24,7 @@ PRIVZETO: dict[str, Any] = {
     "trenazer": {"ime_vsebuje": ["SUITO", "Elite"], "naslov": ""},
     "srcni_utrip": {"uporabi": True, "ime_vsebuje": ["HRM-Pro", "HRM"], "naslov": ""},
     "samodejno_shrani_naslov": True,
+    "pisk": True,                       # pisk vsako sekundo zadnjih 5 s vsakega intervala
 }
 
 

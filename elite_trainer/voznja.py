@@ -23,6 +23,10 @@ PRAG_MOC = 15            # W  – nad tem štejemo, da kolesar goni
 PRAG_KADENCA = 20        # rpm
 SEKUNDE_ZAGONA = 5       # toliko sekund neprekinjenega vrtenja za samodejni začetek
 OSVEZI_CILJ = 5          # ciljno moč ponovno pošlji vsaj vsakih 5 s (tudi če se ni spremenila)
+PISK_SEKUND = 5          # zadnjih 5 s vsakega koraka: pisk vsako sekundo (5, 4, 3, 2, 1)
+NIZKA_MOC_MAX = 120      # W – do tu iščemo »trenažer ne gre pod ...« (najnižji možni upor)
+NIZKA_MOC_ODMIK = 20     # W – moč je toliko nad ciljem …
+NIZKA_MOC_SEKUND = 20    # … toliko sekund zapored (ob vrtenju) → opozori
 
 
 class Tipkovnica:
@@ -87,7 +91,7 @@ class Voznik:
                  vrsta: str = "indoor_cycling", izhod=None, interaktivno: bool | None = None,
                  skript_tipk: dict[int, str] | None = None, profil: dict | None = None,
                  tipkovnica: bool = True, masa: float = 84.5, samodejni_zacetek: bool = True,
-                 prosta: bool = False):
+                 prosta: bool = False, potrdi_konec: bool = False, pisk=None):
         self.t = trening
         self.ftp = ftp
         self.trenazer = trenazer
@@ -99,6 +103,18 @@ class Voznik:
         self.masa = masa                      # kolesar + kolo (kg) za izračun hitrosti
         self.samodejni_zacetek = samodejni_zacetek
         self.prosta = prosta
+        # potrdi_konec: ob koncu treninga (ali gumbu Konec) vožnja še ne preide v shranjevanje/nalaganje,
+        # ampak počaka, da uporabnik izbere »Zaključi« ali »Nadaljuj« (grafični vmesnik).
+        self.potrdi_konec = potrdi_konec
+        self.pisk = pisk                       # klic pisk(preostalo_s) zadnjih PISK_SEKUND vsakega koraka
+        self.pisk_vklopljen = True
+        self.odlocitev: str | None = None      # "zakljuci" | "nadaljuj" (nastavi uporabnik ob koncu)
+        self.zakljucil = False                 # uporabnik je izrecno pritisnil »Zaključi«
+        self.zapiranje = False                 # aplikacija se zapira: konec brez čakanja na odločitev
+        self.nadaljevanje = False              # po koncu treninga se vozi naprej (prosta vožnja)
+        self.ceka_odlocitev = False
+        self._nad_ciljem = 0                   # zaporedne sekunde, ko je moč precej nad nizkim ciljem
+        self._opozorilo_nizka_moc = False
         self.stanje: dict = {}
         self.koncano = False
         self.energija = Stevec(profil)
@@ -123,6 +139,84 @@ class Voznik:
 
     def obvesti(self, s: str):
         self.sporocila.append(s)
+
+    # ------------------------------------------------------------ odločitev ob koncu
+    def zakljuci(self):
+        """Uporabnik je pritisnil »Zaključi« → vožnja se shrani (in se šele nato lahko naloži)."""
+        if self.ceka_odlocitev:
+            self.zakljucil = True
+            self.odlocitev = "zakljuci"
+
+    def nadaljuj_voznjo(self):
+        """Uporabnik je pritisnil »Nadaljuj« → snemanje teče naprej."""
+        if self.ceka_odlocitev:
+            self.odlocitev = "nadaljuj"
+
+    def zapri(self):
+        """Aplikacija se zapira: končaj in shrani brez čakanja na odločitev (brez nalaganja)."""
+        self.zapiranje = True
+        self.odlocitev = "zakljuci"
+
+    def _preostalo_za_pisk(self, k: Korak, t_koraka: int) -> int | None:
+        """Koliko sekund je še do konca koraka, če je zdaj čas za pisk (5..1), sicer None."""
+        if k.tip == PROSTO and (self.prosta or self.nadaljevanje) and k.trajanje >= 3600:
+            return None                                   # prosta vožnja nima intervalov
+        preostalo = k.trajanje - t_koraka
+        if 1 <= preostalo <= PISK_SEKUND and preostalo < k.trajanje:
+            return preostalo
+        return None
+
+    def _preveri_nizko_moc(self, vrsta, cilj, moc, kad):
+        """Trenažer ima pri dani prestavi in kadenci najnižji možni upor. Če moč dlje časa ostane precej nad nizkim
+        ciljem, to povemo (namesto da bi uporabnik mislil, da cilj ni upoštevan)."""
+        if vrsta == "moc" and cilj is not None and cilj <= NIZKA_MOC_MAX and moc is not None \
+                and moc > cilj + NIZKA_MOC_ODMIK and (kad or 0) >= 30:
+            self._nad_ciljem += 1
+        else:
+            self._nad_ciljem = 0
+            if vrsta != "moc" or cilj is None or cilj > NIZKA_MOC_MAX:
+                self._opozorilo_nizka_moc = False
+        if self._nad_ciljem >= NIZKA_MOC_SEKUND and not self._opozorilo_nizka_moc:
+            self._opozorilo_nizka_moc = True
+            self.obvesti(f"⚠ Cilj je {int(cilj)} W, trenažer pa drži ~{moc} W. Pri tej prestavi in kadenci je to njegov "
+                         f"najnižji možni upor – poskusi lažjo prestavo (manjši zobnik zadaj) ali nižjo kadenco.")
+
+    def _pisk(self, preostalo: int):
+        if self.pisk is None or not self.pisk_vklopljen:
+            return
+        try:
+            self.pisk(preostalo)
+        except Exception:  # noqa: BLE001
+            pass
+
+    async def _cakaj_odlocitev(self, idx: int, t_koraka: int, sim_t: int, tik: int, t0: float, skupno_plan: int,
+                               v: Voznja, razdalja: float):
+        """Zaslon ob koncu: snemanje je v premoru, čakamo na »Zaključi« ali »Nadaljuj«.
+        Vrne (odločitev, tik, sim_t); čas teče naprej, da se premor pravilno zabeleži."""
+        self.odlocitev = None
+        self.ceka_odlocitev = True
+        i = min(idx, len(self.koraki) - 1)
+        k = self.koraki[i]
+        try:
+            while True:
+                for ch in self._tipke(_BrezTipkovnice()):
+                    if ch == "\x03":
+                        self.odlocitev = "zakljuci"
+                if self.zapiranje:
+                    self.odlocitev = "zakljuci"
+                while time.monotonic() >= t0 + (tik + 1) / self.pospesek:
+                    tik += 1
+                    sim_t += 1
+                self._posodobi_stanje(k, i, t_koraka if idx < len(self.koraki) else k.trajanje, sim_t, skupno_plan,
+                                      None, v, razdalja, True)
+                self.stanje["konec_cakanje"] = True
+                self.stanje["konec_predcasno"] = idx < len(self.koraki)
+                if self.odlocitev:
+                    return self.odlocitev, tik, sim_t
+                await asyncio.sleep(0.2 if self.pospesek <= 1 else 0.05)
+        finally:
+            self.ceka_odlocitev = False
+            self.stanje["konec_cakanje"] = False
 
     def _pisi(self, s: str):
         self.izhod.write(s)
@@ -189,6 +283,8 @@ class Voznik:
         t0 = time.monotonic()
         self._pisi(f"⏳ {POMOC_CAKANJE}\n")
         while True:
+            if self.zapiranje:
+                return False
             tipke = self._tipke(tip) + list(self.skript_tipk.pop(-1 - tik, ""))   # testi: negativni ključi
             for ch in tipke:
                 c = ch.lower()
@@ -301,98 +397,138 @@ class Voznik:
         nov_korak = True
         if self.interaktivno:
             self._pisi(f"\n▶ {self.t.ime}  (FTP {self.ftp:.0f} W)\n{POMOC}\n\n")
-        while idx < len(self.koraki):
-            k = self.koraki[idx]
-            # ---- tipke
-            preskoci = False
-            for ch in self._tipke(tip, tik):
-                ch = ch.lower()
-                if ch in ("p", " "):
-                    if premor_od is None:
-                        premor_od = v.zacetek_ts + sim_t
-                        await self.trenazer.premor()
-                        self._zadnji_cilj = None
-                        self.obvesti("⏸  Premor – pritisni p za nadaljevanje.")
-                    else:
-                        v.premori.append((premor_od, v.zacetek_ts + sim_t))
-                        premor_od = None
-                        await self.trenazer.nadaljuj()
-                        nov_korak = True
-                        self.obvesti("▶  Nadaljujem.")
-                elif ch == "n":
-                    preskoci = True
-                elif ch in ("+", "="):
-                    if k.tip == PROSTO:
-                        self.naklon_popravek += 0.5
-                    else:
-                        self.odmik_w = min(ODMIK_MAX, self.odmik_w + KORAK_W)
-                elif ch in ("-", "_"):
-                    if k.tip == PROSTO:
-                        self.naklon_popravek -= 0.5
-                    else:
-                        self.odmik_w = max(ODMIK_MIN, self.odmik_w - KORAK_W)
-                elif ch == "\x03":   # Ctrl+C
+        while True:
+            while idx < len(self.koraki):
+                k = self.koraki[idx]
+                # ---- tipke
+                preskoci = False
+                if self.zapiranje:
                     self.koncano_predcasno = True
-                    break
-                elif ch == "q":
-                    if sim_t - q_cas <= 3:
+                for ch in self._tipke(tip, tik):
+                    ch = ch.lower()
+                    if ch in ("p", " "):
+                        if premor_od is None:
+                            premor_od = v.zacetek_ts + sim_t
+                            await self.trenazer.premor()
+                            self._zadnji_cilj = None
+                            self.obvesti("⏸  Premor – pritisni p za nadaljevanje.")
+                        else:
+                            v.premori.append((premor_od, v.zacetek_ts + sim_t))
+                            premor_od = None
+                            await self.trenazer.nadaljuj()
+                            nov_korak = True
+                            self.obvesti("▶  Nadaljujem.")
+                    elif ch == "n":
+                        preskoci = True
+                    elif ch in ("+", "="):
+                        if k.tip == PROSTO:
+                            self.naklon_popravek += 0.5
+                        else:
+                            self.odmik_w = min(ODMIK_MAX, self.odmik_w + KORAK_W)
+                    elif ch in ("-", "_"):
+                        if k.tip == PROSTO:
+                            self.naklon_popravek -= 0.5
+                        else:
+                            self.odmik_w = max(ODMIK_MIN, self.odmik_w - KORAK_W)
+                    elif ch == "\x03":   # Ctrl+C
                         self.koncano_predcasno = True
                         break
-                    q_cas = sim_t
-                    self.obvesti("Za konec pritisni q še enkrat (v 3 s).")
-                elif ch == "h":
-                    self.obvesti(POMOC_PROSTO if k.tip == PROSTO else POMOC)
-            if self.koncano_predcasno:
+                    elif ch == "q":
+                        if sim_t - q_cas <= 3:
+                            self.koncano_predcasno = True
+                            break
+                        q_cas = sim_t
+                        self.obvesti("Za konec pritisni q še enkrat (v 3 s).")
+                    elif ch == "h":
+                        self.obvesti(POMOC_PROSTO if k.tip == PROSTO else POMOC)
+                if self.koncano_predcasno:
+                    break
+                if preskoci and premor_od is None:
+                    t_koraka = k.trajanje   # zaključi korak spodaj
+                else:
+                    # ---- cilj za TO sekundo pošlji takoj (ob začetku koraka brez zamika), nato čakaj sekundo
+                    if premor_od is None:
+                        vrsta, cilj = self._cilj(k, t_koraka + 0.5)
+                        await self._poslji(vrsta, cilj, sim_t, prisili=nov_korak)
+                        nov_korak = False
+                    tik += 1
+                    cilj_cas = t0 + tik / self.pospesek
+                    zamik = cilj_cas - time.monotonic()
+                    if zamik > 0:
+                        await asyncio.sleep(zamik)
+                    sim_t += 1
+                    if premor_od is not None:
+                        self._prikazi(k, idx, t_koraka, sim_t, skupno_plan, None, v, razdalja, True)
+                        continue
+                    # ---- vzorec
+                    moc, kad, utrip = self._beri_podatke()
+                    goni = self._goni(moc, kad)
+                    if goni and not self._vrti:
+                        nov_korak = True          # spet vrti → takoj znova pošlji cilj
+                    self._vrti = goni
+                    naklon = (k.naklon + self.naklon_popravek) if k.tip == PROSTO else 0.0
+                    hitr = hitrost_iz_moci(moc, self.masa, naklon) if moc is not None else None
+                    razdalja += hitr or 0.0
+                    self.energija.dodaj(moc, utrip)
+                    ts = v.zacetek_ts + sim_t - 1
+                    v.vzorci.append(Vzorec(ts, moc, kad, utrip, hitr, razdalja,
+                                           int(cilj) if vrsta == "moc" else None))
+                    t_koraka += 1
+                    self._preveri_nizko_moc(vrsta, cilj, moc, kad)
+                    pr = self._preostalo_za_pisk(k, t_koraka)
+                    if pr is not None:
+                        self._pisk(pr)
+                    self._prikazi(k, idx, t_koraka, sim_t, skupno_plan, (vrsta, cilj), v, razdalja, False)
+                if t_koraka >= k.trajanje:
+                    if len(v.vzorci) > zacetek_kroga_idx:
+                        v.krogi.append(Krog(_ime_koraka(k, self.ftp), zacetek_kroga_ts, v.zacetek_ts + sim_t,
+                                            zacetek_kroga_idx, len(v.vzorci),
+                                            _intenzivnost(k, idx, len(self.koraki), self.ftp)))
+                        self._zakljuci_interval(k, idx, zacetek_kroga_idx, v, sim_t)
+                    zacetek_kroga_idx, zacetek_kroga_ts = len(v.vzorci), v.zacetek_ts + sim_t
+                    idx += 1
+                    t_koraka = 0
+                    self._zadnji_cilj = None
+                    nov_korak = True
+                    if idx < len(self.koraki):
+                        nk = self.koraki[idx]
+                        self.obvesti(f"→ Korak {idx + 1}/{len(self.koraki)}: {nk.opis_dolg(self.ftp)}")
+                        if not self.interaktivno:
+                            self._pisi(f"[{fmt_cas(sim_t)}] Korak {idx + 1}/{len(self.koraki)}: "
+                                       f"{nk.opis_dolg(self.ftp)}\n")
+            # ---- konec treninga (ali predčasen konec): počakaj, da uporabnik izbere Zaključi / Nadaljuj
+            if not self.potrdi_konec or self.zapiranje:
                 break
-            if preskoci and premor_od is None:
-                t_koraka = k.trajanje   # zaključi korak spodaj
-            else:
-                # ---- cilj za TO sekundo pošlji takoj (ob začetku koraka brez zamika), nato čakaj sekundo
-                if premor_od is None:
-                    vrsta, cilj = self._cilj(k, t_koraka + 0.5)
-                    await self._poslji(vrsta, cilj, sim_t, prisili=nov_korak)
-                    nov_korak = False
-                tik += 1
-                cilj_cas = t0 + tik / self.pospesek
-                zamik = cilj_cas - time.monotonic()
-                if zamik > 0:
-                    await asyncio.sleep(zamik)
-                sim_t += 1
-                if premor_od is not None:
-                    self._prikazi(k, idx, t_koraka, sim_t, skupno_plan, None, v, razdalja, True)
-                    continue
-                # ---- vzorec
-                moc, kad, utrip = self._beri_podatke()
-                goni = self._goni(moc, kad)
-                if goni and not self._vrti:
-                    nov_korak = True          # spet vrti → takoj znova pošlji cilj
-                self._vrti = goni
-                naklon = (k.naklon + self.naklon_popravek) if k.tip == PROSTO else 0.0
-                hitr = hitrost_iz_moci(moc, self.masa, naklon) if moc is not None else None
-                razdalja += hitr or 0.0
-                self.energija.dodaj(moc, utrip)
-                ts = v.zacetek_ts + sim_t - 1
-                v.vzorci.append(Vzorec(ts, moc, kad, utrip, hitr, razdalja,
-                                       int(cilj) if vrsta == "moc" else None))
-                t_koraka += 1
-                self._prikazi(k, idx, t_koraka, sim_t, skupno_plan, (vrsta, cilj), v, razdalja, False)
-            if t_koraka >= k.trajanje:
-                if len(v.vzorci) > zacetek_kroga_idx:
-                    v.krogi.append(Krog(_ime_koraka(k, self.ftp), zacetek_kroga_ts, v.zacetek_ts + sim_t,
-                                        zacetek_kroga_idx, len(v.vzorci),
-                                        _intenzivnost(k, idx, len(self.koraki), self.ftp)))
-                    self._zakljuci_interval(k, idx, zacetek_kroga_idx, v, sim_t)
-                zacetek_kroga_idx, zacetek_kroga_ts = len(v.vzorci), v.zacetek_ts + sim_t
-                idx += 1
-                t_koraka = 0
+            if premor_od is None:
+                premor_od = v.zacetek_ts + sim_t
+                try:
+                    await self.trenazer.premor()          # upor se sprosti, dokler uporabnik ne odloči
+                except Exception:  # noqa: BLE001
+                    pass
                 self._zadnji_cilj = None
-                nov_korak = True
-                if idx < len(self.koraki):
-                    nk = self.koraki[idx]
-                    self.obvesti(f"→ Korak {idx + 1}/{len(self.koraki)}: {nk.opis_dolg(self.ftp)}")
-                    if not self.interaktivno:
-                        self._pisi(f"[{fmt_cas(sim_t)}] Korak {idx + 1}/{len(self.koraki)}: "
-                                   f"{nk.opis_dolg(self.ftp)}\n")
+            sim_t_konec = sim_t
+            odl, tik, sim_t = await self._cakaj_odlocitev(idx, t_koraka, sim_t, tik, t0, skupno_plan, v, razdalja)
+            if odl != "nadaljuj":
+                sim_t, premor_od = sim_t_konec, None       # čakanje na odločitev ni del vožnje
+                break
+            # ---- nadaljuj: stanje je ostalo, kot je bilo (predčasen konec) ali pa sledi prosta vožnja
+            v.premori.append((premor_od, v.zacetek_ts + sim_t))
+            premor_od = None
+            try:
+                await self.trenazer.nadaljuj()
+            except Exception:  # noqa: BLE001
+                pass
+            nov_korak = True
+            self._zadnji_cilj = None
+            self.koncano_predcasno = False
+            if idx >= len(self.koraki):
+                self.nadaljevanje = True
+                self.koraki.append(Korak(PROSTO, 6 * 3600, naklon=0.0, ime="Nadaljevanje"))
+                idx, t_koraka = len(self.koraki) - 1, 0
+                zacetek_kroga_idx, zacetek_kroga_ts = len(v.vzorci), v.zacetek_ts + sim_t
+                self.obvesti("→ Nadaljujem v prosti vožnji (snemanje teče naprej).")
+            else:
+                self.obvesti("▶ Nadaljujem trening.")
         if premor_od is not None:
             v.premori.append((premor_od, v.zacetek_ts + sim_t))
         if self.koncano_predcasno and len(v.vzorci) > zacetek_kroga_idx and idx < len(self.koraki):
@@ -454,7 +590,11 @@ class Voznik:
             "odmik_w": self.odmik_w,
             "naklon_popravek": self.naklon_popravek,
             "premor": premor,
-            "prosta": self.prosta,
+            "prosta": self.prosta or self.nadaljevanje,
+            "nadaljevanje": self.nadaljevanje,
+            "konec_cakanje": False,
+            "konec_predcasno": False,
+            "pisk": self.pisk_vklopljen,
             "intervali": self.intervali_javno(),
             "zadnji_interval": ({k_: v_ for k_, v_ in self.zadnji_interval.items() if not k_.startswith("_")}
                                 if self.zadnji_interval else None),

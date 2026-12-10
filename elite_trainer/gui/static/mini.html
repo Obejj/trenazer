@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trenažer – mini</title>
+<link rel="icon" href="data:,">
+<script>window.ZETON = "__ZETON__";</script>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #111418; color: #f1f5f9; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    -webkit-user-select: none; user-select: none; cursor: grab; }
+  body { display: flex; flex-direction: column; border: 1px solid #2a313a; border-radius: 10px; }
+  #vrstica { display: flex; align-items: center; justify-content: space-between; padding: 5px 10px 0 12px;
+    font-size: 11px; color: #94a3b8; height: 22px; }
+  #naslov { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #zapri { cursor: pointer; border: 0; background: transparent; color: #94a3b8; font-size: 14px; padding: 0 4px; line-height: 1; }
+  #zapri:hover { color: #fff; }
+  #plosc { flex: 1; display: grid; grid-template-columns: 1.25fr 1fr 1.25fr; gap: 2px; padding: 0 8px 8px; align-items: center; }
+  .p { text-align: center; line-height: 1.05; }
+  .p .o { font-size: 10px; letter-spacing: .08em; color: #94a3b8; }
+  .p .v { font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .p .d { font-size: 11px; color: #94a3b8; height: 13px; }
+  #odstevanje.opozori { color: #f97316; }
+  #odstevanje.zadnje { color: #ef4444; }
+  .sporocilo { grid-column: 1 / -1; text-align: center; font-size: 16px; color: #cbd5e1; }
+  .skrito { display: none !important; }
+</style>
+</head>
+<body>
+<div id="vrstica"><span id="naslov">Trenažer</span><button id="zapri" title="Zapri mini okno">✕</button></div>
+<div id="plosc">
+  <div class="p"><div class="o">MOČ</div><div class="v" id="moc">—</div><div class="d" id="cilj"></div></div>
+  <div class="p"><div class="o">KADENCA</div><div class="v" id="kad">—</div><div class="d">rpm</div></div>
+  <div class="p"><div class="o" id="odstevanje-oznaka">INTERVAL</div><div class="v" id="odstevanje">—</div><div class="d" id="korak"></div></div>
+  <div class="sporocilo skrito" id="sporocilo"></div>
+</div>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const BARVE = ["#8c96a3", "#3b82f6", "#eab308", "#f97316", "#ef4444", "#a855f7"];
+const cona = p => { const m = [55, 75, 90, 105, 120]; for (let i = 0; i < m.length; i++) if (p < m[i]) return i; return 5; };
+const cas = s => { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? h + ":" + String(m).padStart(2, "0") + ":" + String(x).padStart(2, "0") : m + ":" + String(x).padStart(2, "0"); };
+const dash = v => (v === null || v === undefined) ? "—" : v;
+async function api(metoda, pot, telo) {
+  const r = await fetch(pot, { method: metoda, headers: { "Content-Type": "application/json", "X-Zeton": window.ZETON },
+                               body: telo === undefined ? undefined : JSON.stringify(telo) });
+  return r.json();
+}
+$("#zapri").onclick = () => api("POST", "/api/mini/okno", { vklop: false }).catch(() => {});
+function pokaziSporocilo(t) {
+  $("#sporocilo").textContent = t || "";
+  $("#sporocilo").classList.toggle("skrito", !t);
+  for (const id of ["moc", "kad", "odstevanje"]) $("#" + id).closest(".p").classList.toggle("skrito", !!t);
+}
+function narisi(d) {
+  if (!d.aktivna) { pokaziSporocilo("Ni vožnje"); return; }
+  if (d.cakanje) {
+    pokaziSporocilo(d.zagon_stevec ? "Vrtenje … " + d.zagon_stevec + " / " + d.zagon_potrebno + " s" : "Začni goniti …"); return;
+  }
+  if (d.konec) { pokaziSporocilo("Trening končan – odločitev v oknu Trenažer"); return; }
+  pokaziSporocilo("");
+  const c = d.moc != null && d.ftp ? cona(d.moc / d.ftp * 100) : null;
+  $("#moc").textContent = dash(d.moc);
+  $("#moc").style.color = c != null ? BARVE[c] : "";
+  $("#cilj").textContent = d.cilj != null ? "cilj " + Math.round(d.cilj) + " W" : "W";
+  $("#kad").textContent = dash(d.kadenca);
+  const od = $("#odstevanje");
+  if (d.prosta || d.preostalo == null) {
+    $("#odstevanje-oznaka").textContent = "ČAS VOŽNJE"; od.textContent = cas(d.cas); od.className = "v";
+    $("#korak").textContent = "";
+  } else {
+    $("#odstevanje-oznaka").textContent = d.premor ? "PREMOR" : "INTERVAL ŠE";
+    od.textContent = cas(d.preostalo);
+    od.className = "v" + (d.preostalo <= 5 && !d.premor ? " zadnje" : d.preostalo <= 10 && !d.premor ? " opozori" : "");
+    $("#korak").textContent = "korak " + (d.idx + 1) + "/" + d.korak_st;
+  }
+}
+async function zanka() {
+  try { narisi(await api("GET", "/api/mini")); } catch (e) { /* strežnik se zapira */ }
+  setTimeout(zanka, 500);
+}
+zanka();
+</script>
+</body>
+</html>

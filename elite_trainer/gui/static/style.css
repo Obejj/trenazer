@@ -140,6 +140,13 @@ code{background:var(--oz3);padding:1px 5px;border-radius:4px;color:#ffc9a8}
 .cakanje-pike{display:flex;gap:8px;margin-top:12px}
 .cakanje-pike span{width:22px;height:22px;border-radius:50%;background:var(--oz3);border:1px solid var(--rob)}
 .cakanje-pike span.da{background:var(--zelena);border-color:var(--zelena);box-shadow:0 0 10px var(--zelena)}
+.vz-orodja{justify-content:flex-end;gap:14px;margin-bottom:10px}
+.konec-izbira{display:flex;justify-content:space-between;align-items:center;gap:20px;border:1px solid var(--zelena);
+  background:linear-gradient(90deg,#16301f,#1a1f26);border-radius:12px;padding:16px 20px;margin-bottom:12px}
+.konec-izbira-naslov{font-size:26px;font-weight:700;margin-bottom:6px}
+.konec-izbira-podatki{display:flex;gap:22px;margin-top:10px;font-size:15px;flex-wrap:wrap}
+.konec-izbira-podatki b{font-size:20px;display:block}
+.konec-izbira-gumbi{display:flex;gap:12px;flex-shrink:0}
 .prosta .samo-trening{display:none!important}
 .prosta .ploscice{grid-template-columns:repeat(3,1fr)}
 .cona-znacka{display:inline-block;color:#111;border-radius:6px;padding:0 6px;margin-left:6px;font-size:12px;letter-spacing:0}

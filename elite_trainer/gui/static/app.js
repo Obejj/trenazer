@@ -404,7 +404,19 @@ $("#vz-plus").onclick = () => ukaz("plus");
 $("#vz-minus").onclick = () => ukaz("minus");
 $("#vz-takoj").onclick = () => ukaz("zacni_takoj");
 $("#vz-preklici").onclick = () => ukaz("konec");
-$("#vz-konec").onclick = async () => { if (await potrdi("Končam vožnjo? Posnetek se shrani.")) ukaz("konec"); };
+// Konec ne shrani in ne objavi takoj: najprej pokaže izbiro »Zaključi« / »Nadaljuj«
+$("#vz-konec").onclick = () => ukaz("konec");
+$("#vz-zakljuci").onclick = () => ukaz("zakljuci");
+$("#vz-nadaljuj-konec").onclick = () => ukaz("nadaljuj_konec");
+$("#vz-mini").onclick = () => poskusi(async () => api("POST", "/api/mini/okno", { vklop: !S.miniOdprto }));
+$("#vz-pisk").onchange = () => poskusi(async () => api("POST", "/api/nastavitve", { pisk: $("#vz-pisk").checked }));
+function posodobiOrodja(d) {
+  const m = d.mini || {};
+  S.miniOdprto = !!m.odprto;
+  $("#vz-mini").classList.toggle("skrito", !m.na_voljo);
+  $("#vz-mini").textContent = m.odprto ? "🪟 Zapri mini okno" : "🪟 Mini okno";
+  if (document.activeElement !== $("#vz-pisk")) $("#vz-pisk").checked = !!d.pisk;
+}
 $("#konec-nova").onclick = () => { S.prikaziKonec = false; S.zadnjaPrikazana = S.zadnja && S.zadnja.datoteka; posodobiVoznjo(null, null); };
 $("#vz-sim").onchange = () => { $("#vz-pospesek").disabled = !$("#vz-sim").checked; };
 $("#vz-pospesek").disabled = true;
@@ -492,6 +504,7 @@ function posodobiVoznjo(v, zadnja) {
     $("#t-odmik").style.color = v.odmik_w > 0 ? "var(--zelena)" : v.odmik_w < 0 ? "var(--rdeca)" : "";
     $("#t-status").textContent = (v.premor ? "⏸ PREMOR · " : "") + (v.trenazer_povezan ? "" : "⚠ trenažer ni povezan · ") + (v.sim ? `simulacija ${v.pospesek}×` : "na vse ciljne moči");
     $("#vz-premor").textContent = v.premor ? "▶ Nadaljuj" : "⏸ Premor";
+    risiIzbiroKonca(v);
     risiGrafVoznje(v);
     // pasica zadnjega intervala (~9 s) in seznam zaključenih intervalov
     const zi = v.zadnji_interval;
@@ -510,6 +523,23 @@ function posodobiVoznjo(v, zadnja) {
   if (S.prikaziKonec && zadnja) {
     if (S.konecDatoteka !== (zadnja.datoteka || zadnja.napaka)) { S.konecDatoteka = zadnja.datoteka || zadnja.napaka; risiKonec(zadnja); }
   }
+}
+// Zaslon ob koncu treninga (ali po gumbu Konec): Zaključi (shrani) ali Nadaljuj (snemanje teče naprej)
+function risiIzbiroKonca(v) {
+  const cakaj = !!v.konec_cakanje;
+  $("#vz-konec-izbira").classList.toggle("skrito", !cakaj);
+  $$(".gumbi-voznje button").forEach(b => { b.disabled = cakaj; });
+  if (!cakaj) return;
+  $("#vz-konec-naslov").textContent = v.konec_predcasno ? "⏹ Končati vožnjo?" : "🏁 Trening končan";
+  $("#vz-konec-namig").textContent = (v.konec_predcasno
+    ? "»Zaključi« vožnjo shrani. »Nadaljuj« te vrne v trening, kjer si ostal." 
+    : "»Zaključi« vožnjo shrani. »Nadaljuj« snemanje podaljša v prosti vožnji (npr. za ohlajanje).")
+    + " Snemanje je za zdaj v premoru.";
+  const moc = S.vzorci.map(x => x[0]).filter(x => x != null && x > 0);
+  const povp = moc.length ? Math.round(moc.reduce((a, b) => a + b, 0) / moc.length) : null;
+  const html = `<div><span class="oznaka">ČAS</span><b>${cas(v.cas)}</b></div><div><span class="oznaka">RAZDALJA</span><b>${(v.razdalja || 0).toFixed(2)} km</b></div>
+    <div><span class="oznaka">POVP. MOČ</span><b>${dash(povp)} W</b></div><div><span class="oznaka">ENERGIJA</span><b>${v.kcal} kcal</b></div>`;
+  if ($("#vz-konec-podatki").innerHTML !== html) $("#vz-konec-podatki").innerHTML = html;
 }
 function risiKonec(z) {
   if (z.napaka) { $("#konec-povzetek").innerHTML = `<div class="napaka">${esc(z.napaka)}</div>`; return; }
@@ -619,6 +649,7 @@ async function zanka() {
       if (d.voznja.od === S.vzorci.length) S.vzorci.push(...d.voznja.vzorci);
     }
     S.zadnja = d.zadnja;
+    posodobiOrodja(d);
     posodobiNaprave(d.naprave);
     posodobiVoznjo(d.voznja, d.zadnja);
   } catch (e) { /* strežnik se morda še zaganja */ }

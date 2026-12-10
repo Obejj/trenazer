@@ -5,7 +5,7 @@ koraki:
   - tip: rampa
     ime: Ogrevanje
     trajanje: 10m
-    od: 50%
+    od: 30%
     do: 75%
   - tip: ponovi         # blok ponovitev (intervali)
     krat: 3

@@ -93,6 +93,10 @@
 
   <!-- 3) VOŽNJA -->
   <section id="s-voznja" class="zaslon">
+    <div class="vrstica-orodij vz-orodja" id="vz-orodja">
+      <button class="gumb" id="vz-mini" title="Majhno plavajoče okno z močjo, kadenco in odštevanjem intervala – ostane nad drugimi aplikacijami (samo v aplikaciji na Macu)">🪟 Mini okno</button>
+      <label class="stikalo" title="Pisk vsako sekundo zadnjih 5 s intervala"><input type="checkbox" id="vz-pisk"> 🔔 Pisk pred koncem intervala</label>
+    </div>
     <div id="voznja-priprava" class="kartica priprava">
       <h2>Nova vožnja</h2>
       <label>Trening <select id="vz-trening"></select></label>
@@ -121,6 +125,17 @@
           <div class="cakanje-stevec" id="vz-cakanje-stevec"></div>
           <button class="gumb glavni velik" id="vz-takoj">▶ Začni takoj</button>
           <button class="gumb" id="vz-preklici">Prekliči</button>
+        </div>
+      </div>
+      <div id="vz-konec-izbira" class="konec-izbira skrito">
+        <div class="konec-izbira-besedilo">
+          <div class="konec-izbira-naslov" id="vz-konec-naslov">🏁 Trening končan</div>
+          <div class="namig" id="vz-konec-namig">Vožnja se shrani šele, ko pritisneš »Zaključi«. Snemanje je za zdaj v premoru.</div>
+          <div class="konec-izbira-podatki" id="vz-konec-podatki"></div>
+        </div>
+        <div class="konec-izbira-gumbi">
+          <button class="gumb glavni velik" id="vz-zakljuci">✅ Zaključi</button>
+          <button class="gumb velik" id="vz-nadaljuj-konec">▶ Nadaljuj</button>
         </div>
       </div>
       <div class="korak-vrstica samo-trening">

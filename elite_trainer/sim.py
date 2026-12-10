@@ -34,8 +34,10 @@ class LazenSuito:
     """Lažen BleakClient za FTMS trenažer."""
 
     def __init__(self, cilj, ob_izpadu, *, pospesek: float = 1.0, masa: float = 84.0, ftp: float = 206,
-                 izpad_po: float | None = None, seme: int = 1):
+                 izpad_po: float | None = None, seme: int = 1, min_moc: int = 0, zavrni_pod_min: bool = False):
         self.name = "SUITO (simulacija)"
+        self.min_moc = min_moc                    # kar trenažer javi v Supported Power Range
+        self.zavrni_pod_min = zavrni_pod_min      # ali ukaz z nižjo močjo zavrne (neveljaven parameter)
         self.address = "SIM-SUITO"
         self.is_connected = False
         self._ob_izpadu = ob_izpadu
@@ -72,7 +74,7 @@ class LazenSuito:
         if uuid == ble.SUPPORTED_RESISTANCE:
             return struct.pack("<hhH", 0, 1000, 10)    # 0.0–100.0, korak 1.0
         if uuid == ble.SUPPORTED_POWER:
-            return struct.pack("<hhH", 0, 900, 1)      # Suito: do 900 W
+            return struct.pack("<hhH", self.min_moc, 900, 1)      # Suito: do 900 W
         raise KeyError(uuid)
 
     async def write_gatt_char(self, uuid, data, response=None):
@@ -93,7 +95,11 @@ class LazenSuito:
         elif op == ble.OP_RESET:
             self.nadzor = False
         elif op == ble.OP_SET_TARGET_POWER:
-            self.nacin = ("moc", struct.unpack_from("<h", data, 1)[0])
+            w = struct.unpack_from("<h", data, 1)[0]
+            if self.zavrni_pod_min and w < self.min_moc:
+                rez = 0x03
+            else:
+                self.nacin = ("moc", w)
         elif op == ble.OP_SIMULATION:
             _, veter, naklon, crr, cw = struct.unpack("<BhhBB", data)
             self.nacin = ("naklon", naklon / 100)
@@ -222,7 +228,10 @@ class LazenSkener:
 class Simulacija:
     """Sestavi tovarni odjemalcev, ki si delita stanje (HR sledi moči)."""
 
-    def __init__(self, pospesek=1.0, masa=84.0, ftp=206, izpad_trenazerja=None, izpad_hr=None):
+    def __init__(self, pospesek=1.0, masa=84.0, ftp=206, izpad_trenazerja=None, izpad_hr=None,
+                 min_moc: int = 0, zavrni_pod_min: bool = False):
+        self.min_moc = min_moc
+        self.zavrni_pod_min = zavrni_pod_min
         self.pospesek = pospesek
         self.masa = masa
         self.ftp = ftp
@@ -235,7 +244,7 @@ class Simulacija:
         izpad = self.izpad_trenazerja
         self.izpad_trenazerja = None   # izpad samo enkrat
         self.suito = LazenSuito(cilj, ob_izpadu, pospesek=self.pospesek, masa=self.masa, ftp=self.ftp,
-                                izpad_po=izpad)
+                                izpad_po=izpad, min_moc=self.min_moc, zavrni_pod_min=self.zavrni_pod_min)
         return self.suito
 
     def tovarna_hr(self, cilj, ob_izpadu):

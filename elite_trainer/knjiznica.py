@@ -48,14 +48,15 @@ def F(minute, ime, naklon=1.0, kad=None):                    # prosto (vozi po o
     return d
 
 
-OGREVANJE = R(10, 45, 70, "Ogrevanje", 90)
-OGREVANJE_5 = R(5, 45, 65, "Ogrevanje", 90)
+# Ogrevanje se začne zelo nizko (30 % FTP ≈ 60 W pri FTP 200 W) in se dvigne postopoma.
+OGREVANJE = R(10, 30, 65, "Ogrevanje", 90)
+OGREVANJE_5 = R(5, 30, 60, "Ogrevanje", 90)
 OHLAJANJE = R(5, 60, 40, "Ohlajanje", 85)
 OHLAJANJE_10 = R(10, 60, 40, "Ohlajanje", 85)
 
 
 def _ramp_koraki():
-    ks = [R(5, 40, 55, "Ogrevanje", 90), S(3, 55, "Pripravi se", 90)]
+    ks = [R(5, 30, 55, "Ogrevanje", 90), S(3, 55, "Pripravi se", 90)]
     pct, i = 55, 1
     while pct <= 180:
         ks.append(S(1, pct, f"Ramp {i}", 90, test=True))
@@ -129,9 +130,9 @@ KATEGORIJE: list[tuple[str, str, list[tuple[str, str, str, list, str]]]] = [
     ]),
     ("regeneracija", "Regeneracija", [
         ("reg-30", "Aktivna regeneracija 30 min", "Zelo lahko vrtenje.",
-         [R(5, 40, 50, "Ogrevanje", 85), S(20, 50, "Regeneracija", 85), R(5, 50, 40, "Ohlajanje", 85)], ""),
+         [R(5, 30, 50, "Ogrevanje", 85), S(20, 50, "Regeneracija", 85), R(5, 50, 40, "Ohlajanje", 85)], ""),
         ("reg-45", "Lahko vrtenje 45 min", "Lahko vrtenje z malo višjo kadenco.",
-         [R(5, 40, 52, "Ogrevanje", 85), S(35, 52, "Lahko", 90), R(5, 52, 40, "Ohlajanje", 85)], ""),
+         [R(5, 30, 52, "Ogrevanje", 85), S(35, 52, "Lahko", 90), R(5, 52, 40, "Ohlajanje", 85)], ""),
     ]),
 ]
 

@@ -47,6 +47,26 @@ class TestGui(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r.status, status, await r.text())
         return await r.json()
 
+    async def pocakaj_izbiro_konca(self):
+        for _ in range(100):
+            await asyncio.sleep(0.1)
+            s = await self.api("GET", "/api/stanje")
+            if s["voznja"] and s["voznja"].get("konec_cakanje"):
+                return s
+        self.fail("izbira Zaključi/Nadaljuj se ni pojavila")
+
+    async def konec_in_zakljuci(self):
+        await self.api("POST", "/api/voznja/ukaz", {"ukaz": "konec"})
+        s = await self.pocakaj_izbiro_konca()
+        self.assertIsNone(s["zadnja"], "pred odločitvijo se nič ne shrani")
+        await self.api("POST", "/api/voznja/ukaz", {"ukaz": "zakljuci"})
+        for _ in range(50):
+            await asyncio.sleep(0.2)
+            s = await self.api("GET", "/api/stanje")
+            if s["zadnja"]:
+                return s
+        self.fail("vožnja se ni shranila")
+
     async def test_zeton_in_index(self):
         r = await self.client.get("/api/stanje")
         self.assertEqual(r.status, 403)
@@ -60,7 +80,7 @@ class TestGui(unittest.IsolatedAsyncioTestCase):
     async def test_treningi_crud_in_predogled(self):
         vsi = await self.api("GET", "/api/treningi")
         cona = next(t for t in vsi if t["id"] == "cona-2-60min")
-        self.assertEqual((cona["trajanje"], cona["if"], cona["tss"], cona["kcal"]), (3600, 0.74, 54, 525))
+        self.assertEqual((cona["trajanje"], cona["if"], cona["tss"], cona["kcal"]), (3600, 0.73, 54, 519))
         self.assertEqual(len(cona["segmenti"]), 3)
         p = await self.api("POST", "/api/predogled", {"koraki": [{"tip": "stalno", "trajanje": "abc", "moc": "100W"}]}, 400)
         self.assertIn("Korak 1", p["napaka"])
@@ -84,7 +104,7 @@ class TestGui(unittest.IsolatedAsyncioTestCase):
     async def test_urejevalnik_vati_in_sekunde(self):
         t = await self.api("GET", "/api/treningi/cona-2-60min")   # shranjen v % FTP
         ured = t["koraki_ured"]
-        self.assertEqual((ured[0]["od"], ured[0]["do"], ured[0]["trajanje"]), ("100W", "146W", 300))
+        self.assertEqual((ured[0]["od"], ured[0]["do"], ured[0]["trajanje"]), ("60W", "146W", 300))
         self.assertEqual((ured[1]["moc"], ured[1]["trajanje"]), ("150W", 3120))
         p = await self.api("POST", "/api/predogled", {"kompaktno": "3x(45s 300W, 1m 50%)", "ftp": 200})
         k = p["koraki_ured"][0]["koraki"]
@@ -128,12 +148,7 @@ class TestGui(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(v["cilj_kadenca"], 85)
         self.assertIsNotNone(v["cona"])
         self.assertEqual(len(v["vzorci"][0]), 4)
-        await self.api("POST", "/api/voznja/ukaz", {"ukaz": "konec"})
-        for _ in range(50):
-            await asyncio.sleep(0.2)
-            s = await self.api("GET", "/api/stanje")
-            if s["zadnja"]:
-                break
+        s = await self.konec_in_zakljuci()
         self.assertIn("intervali", s["zadnja"])
         self.assertGreaterEqual(len(s["zadnja"]["intervali"]), 1)
 
@@ -185,12 +200,7 @@ class TestGui(unittest.IsolatedAsyncioTestCase):
         s2 = await self.api("GET", f"/api/stanje?od={len(v['vzorci'])}")
         self.assertEqual(s2["voznja"]["od"], len(v["vzorci"]))
         self.assertEqual(s2["voznja"]["odmik_w"], 5)
-        await self.api("POST", "/api/voznja/ukaz", {"ukaz": "konec"})
-        for _ in range(50):
-            await asyncio.sleep(0.2)
-            s = await self.api("GET", "/api/stanje")
-            if s["zadnja"]:
-                break
+        s = await self.konec_in_zakljuci()
         z = s["zadnja"]
         self.assertTrue(z["sim"])
         self.assertGreater(z["info"]["kcal"], 0)

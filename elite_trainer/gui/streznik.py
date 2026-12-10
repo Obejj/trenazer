@@ -28,6 +28,25 @@ log = logging.getLogger("elite_trainer.gui")
 STATIC = Path(__file__).parent / "static"
 KLJUC_UP = web.AppKey("up", object)
 TRENUTNI: dict = {}   # za zagonski program (ugašanje)
+# Kljuke za plavajoče mini okno: nastavi jih zagonski program (gui/__main__.py), če teče v oknu aplikacije
+# (pywebview). Brez njih (npr. --brskalnik) mini okna ni.
+MINI: dict = {"odpri": None, "zapri": None, "odprto": lambda: False}
+
+ZVOK_MAC = "/System/Library/Sounds/Ping.aiff"
+
+
+def predvajaj_pisk() -> None:
+    """Kratek pisk (zadnjih 5 s intervala). Predvaja ga strežnik, ne spletna stran: zaslon WebKit se v ozadju
+    ustavi in bi pisk zamujal, tukaj pa je natančno na sekundo, tudi ko je aplikacija za drugimi okni."""
+    try:
+        if sys.platform == "darwin":
+            subprocess.Popen(["/usr/bin/afplay", "-v", "1.0", ZVOK_MAC], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        else:
+            sys.stderr.write("\a")
+            sys.stderr.flush()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 # ------------------------------------------------------------------ pomožno
@@ -121,6 +140,8 @@ class Upravitelj:
         self.naloga: asyncio.Task | None = None
         self.zadnja: dict | None = None
         self.sim_naprave: tuple | None = None
+        self.pisk_naprava = predvajaj_pisk      # zamenljivo v testih
+        self.pisk_stevec = 0
 
     # -- sporočila
     def sporocilo(self, besedilo: str, vrsta: str = "info"):
@@ -293,12 +314,20 @@ class Upravitelj:
             self.sim_naprave = None
         self.voznik = Voznik(t, n.ftp, tr, hr, pospesek=pospesek, vrsta=str(n["vrsta_aktivnosti"]),
                              izhod=_Nic(), interaktivno=False, profil=profil_iz_nastavitev(n), tipkovnica=False,
-                             masa=skupna_masa(n), prosta=prosta, samodejni_zacetek=True)
+                             masa=skupna_masa(n), prosta=prosta, samodejni_zacetek=True,
+                             potrdi_konec=True, pisk=lambda p, pospesek=pospesek: self._pisk(p, pospesek))
+        self.voznik.pisk_vklopljen = bool(n.get("pisk", True))
         self.voznja_info = {"trening": povzetek_treninga(t, n.ftp), "sim": sim, "pospesek": pospesek,
                             "zacetek": time.time(), "ftp": n.ftp, "prosta": prosta, "test": t.test}
         self.zadnja = None
         self.naloga = asyncio.ensure_future(self._izvedi(t, sim))
         self.sporocilo(f"▶ Začetek: {t.ime}" + (" (simulacija)" if sim else ""), "uspeh")
+
+    def _pisk(self, preostalo: int, pospesek: float = 1.0):
+        self.pisk_stevec += 1
+        if pospesek > 1.0:
+            return                      # pospešena simulacija: ne piskaj
+        self.pisk_naprava()
 
     async def _izvedi(self, t: Trening, sim: bool):
         from ..shranjevanje import shrani_voznjo
@@ -337,9 +366,38 @@ class Upravitelj:
     def ukaz(self, u: str):
         if not self.voznja_aktivna():
             raise RuntimeError("Vožnja ne poteka.")
+        if u == "zakljuci":
+            self.voznik.zakljuci()
+            return
+        if u == "nadaljuj_konec":
+            self.voznik.nadaljuj_voznjo()
+            return
+        if u == "zapri":
+            self.voznik.zapri()
+            return
+        if u in ("pisk_vklop", "pisk_izklop"):
+            self.voznik.pisk_vklopljen = (u == "pisk_vklop")
+            config.shrani_vrednost("pisk", self.voznik.pisk_vklopljen)
+            self.osvezi_nastavitve()
+            return
         tipka = {"premor": "p", "naslednji": "n", "plus": "+", "minus": "-", "konec": "\x03",
                  "zacni_takoj": "s"}[u]
         self.voznik.zunanje_tipke.append(tipka)
+
+    def mini_json(self) -> dict:
+        """Majhen povzetek za plavajoče mini okno (moč, kadenca, odštevanje intervala)."""
+        v = self.voznik
+        s = v.stanje if v is not None and self.voznja_aktivna() else None
+        if not s:
+            return {"aktivna": False, "ftp": self.n.ftp}
+        prosta = bool(s.get("prosta"))
+        return {"aktivna": True, "ftp": self.n.ftp, "cakanje": bool(s.get("cakanje")), "premor": bool(s.get("premor")),
+                "konec": bool(s.get("konec_cakanje")), "prosta": prosta,
+                "moc": s.get("moc"), "kadenca": s.get("kadenca"), "utrip": s.get("utrip"),
+                "cilj": s.get("cilj") if s.get("cilj_vrsta") == "moc" and not prosta else None,
+                "preostalo": None if prosta else max(0, int(s.get("trajanje_koraka", 0)) - int(s.get("t_koraka", 0))),
+                "cas": s.get("cas", 0), "idx": s.get("idx", 0), "korak_st": s.get("stevilo_korakov", 0),
+                "zagon_stevec": s.get("zagon_stevec"), "zagon_potrebno": s.get("zagon_potrebno")}
 
     def voznja_json(self, od: int) -> dict | None:
         if not self.voznik or not self.voznja_info:
@@ -377,6 +435,26 @@ def ustvari_app(up: Upravitelj | None = None, zeton: str | None = None) -> web.A
         html = (STATIC / "index.html").read_text(encoding="utf-8").replace("__ZETON__", zeton)
         return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
 
+    @r.get("/mini")
+    async def mini_stran(request):
+        html = (STATIC / "mini.html").read_text(encoding="utf-8").replace("__ZETON__", zeton)
+        return web.Response(text=html, content_type="text/html", headers={"Cache-Control": "no-store"})
+
+    @r.get("/api/mini")
+    async def mini_podatki(request):
+        return web.json_response(up.mini_json())
+
+    @r.post("/api/mini/okno")
+    async def mini_okno(request):
+        d = await request.json()
+        if not MINI.get("odpri"):
+            raise RuntimeError("Plavajoče okno deluje samo v aplikaciji Trenažer (ne v brskalniku).")
+        if d.get("vklop"):
+            MINI["odpri"]()
+        elif MINI.get("zapri"):
+            MINI["zapri"]()
+        return web.json_response({"ok": True})
+
     @r.get("/api/stanje")
     async def stanje(request):
         od = int(request.query.get("od", 0))
@@ -385,6 +463,8 @@ def ustvari_app(up: Upravitelj | None = None, zeton: str | None = None) -> web.A
             "ftp": up.n.ftp,
             "naprave": up.naprave_json(),
             "voznja": up.voznja_json(od),
+            "mini": {"na_voljo": bool(MINI.get("odpri")), "odprto": bool(MINI["odprto"]())},
+            "pisk": bool(up.n.get("pisk", True)),
             "zadnja": up.zadnja,
             "sporocila": [s for s in up.sporocila if s["id"] > zadnje_sporocilo],
         })
@@ -572,6 +652,10 @@ def ustvari_app(up: Upravitelj | None = None, zeton: str | None = None) -> web.A
             config.shrani_vrednost("vrsta_aktivnosti", d["vrsta_aktivnosti"])
         if "uporabi_hr" in d:
             config.shrani_vrednost("uporabi", bool(d["uporabi_hr"]), "srcni_utrip")
+        if "pisk" in d:
+            config.shrani_vrednost("pisk", bool(d["pisk"]))
+            if up.voznik is not None:
+                up.voznik.pisk_vklopljen = bool(d["pisk"])
         up.osvezi_nastavitve()
         return web.json_response({"ok": True})
 
@@ -609,7 +693,7 @@ async def ugasni():
     if not up:
         return
     if up.voznja_aktivna():
-        up.ukaz("konec")
+        up.ukaz("zapri")
         try:
             await asyncio.wait_for(asyncio.shield(up.naloga), timeout=30)
         except Exception:  # noqa: BLE001

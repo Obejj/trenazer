@@ -102,8 +102,9 @@ def main(argv=None) -> int:
                 _mac_ime_in_ikona()
             import webview  # pywebview
             webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
-            webview.create_window("Trenažer", url, width=1280, height=860, min_size=(1000, 700),
-                                  background_color="#111418")
+            glavno = webview.create_window("Trenažer", url, width=1280, height=860, min_size=(1000, 700),
+                                           background_color="#111418")
+            _pripravi_mini(url, glavno)
             webview.start()
             _ugasni(zanka)
             return 0
@@ -118,6 +119,135 @@ def main(argv=None) -> int:
     except KeyboardInterrupt:
         _ugasni(zanka)
         return 0
+
+
+# ------------------------------------------------------------------ plavajoče mini okno
+MINI_DATOTEKA = Path.home() / ".elite-trainer" / "mini-okno.json"
+MINI_SIRINA, MINI_VISINA = 380, 104
+
+
+def _mini_nalozi() -> tuple[int, int] | None:
+    import json
+    try:
+        d = json.loads(MINI_DATOTEKA.read_text(encoding="utf-8"))
+        return int(d["x"]), int(d["y"])
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _mini_shrani(x, y):
+    import json
+    try:
+        MINI_DATOTEKA.parent.mkdir(parents=True, exist_ok=True)
+        MINI_DATOTEKA.write_text(json.dumps({"x": int(x), "y": int(y)}), encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        logging.exception("mini okno: položaja ni mogoče shraniti")
+
+
+def _mini_zacetni_polozaj(zaslonov: list) -> tuple[int | None, int | None]:
+    """Shranjen položaj (če je še na kakem zaslonu), sicer sredina zgoraj na glavnem zaslonu."""
+    shranjen = _mini_nalozi()
+    if shranjen and any(z.x - 40 <= shranjen[0] <= z.x + z.width - 60 and z.y - 10 <= shranjen[1] <= z.y + z.height - 40
+                        for z in zaslonov):
+        return shranjen
+    if zaslonov:
+        z = zaslonov[0]
+        return int(z.x + (z.width - MINI_SIRINA) / 2), int(z.y + 32)
+    return None, None
+
+
+def _mini_nastavi_macos(okno):
+    """Mini okno naj bo vedno vidno: nad drugimi okni, na vseh namizjih in tudi nad aplikacijami čez cel zaslon."""
+    if sys.platform != "darwin":
+        return
+    try:
+        import AppKit
+        from PyObjCTools import AppHelper
+
+        def nastavi():
+            nw = getattr(okno, "native", None)
+            if nw is None:
+                nw = next((w for w in AppKit.NSApplication.sharedApplication().windows()
+                           if str(w.title()) == "Trenažer – mini"), None)
+            if nw is None:
+                return
+            vedenje = (getattr(AppKit, "NSWindowCollectionBehaviorCanJoinAllSpaces", 1)
+                       | getattr(AppKit, "NSWindowCollectionBehaviorFullScreenAuxiliary", 256)
+                       | getattr(AppKit, "NSWindowCollectionBehaviorIgnoresCycle", 64))
+            nw.setCollectionBehavior_(vedenje)
+            nw.setLevel_(getattr(AppKit, "NSStatusWindowLevel", 25))
+            nw.setHidesOnDeactivate_(False)
+            nw.setMovableByWindowBackground_(True)
+        AppHelper.callAfter(nastavi)
+    except Exception:  # noqa: BLE001
+        logging.exception("mini okno: nastavitev nad celozaslonskimi aplikacijami ni uspela")
+
+
+def _pripravi_mini(url: str, glavno) -> None:
+    """Registrira kljuki za odpiranje/zapiranje mini okna (gumb na zaslonu Vožnja)."""
+    import webview
+    from . import streznik
+
+    stanje = {"okno": None, "cakam_shranjevanje": None}
+    kljucavnica = threading.Lock()
+
+    def ob_premiku(x, y):
+        t = stanje["cakam_shranjevanje"]
+        if t is not None:
+            t.cancel()
+        t = threading.Timer(0.6, _mini_shrani, args=(x, y))
+        t.daemon = True
+        stanje["cakam_shranjevanje"] = t
+        t.start()
+
+    def ob_zaprtju():
+        stanje["okno"] = None
+
+    def ustvari():
+        try:
+            try:
+                zaslonov = list(webview.screens)
+            except Exception:  # noqa: BLE001
+                zaslonov = []
+            x, y = _mini_zacetni_polozaj(zaslonov)
+            okno = webview.create_window("Trenažer – mini", url.rstrip("/") + "/mini", width=MINI_SIRINA,
+                                         height=MINI_VISINA, x=x, y=y, resizable=False, frameless=True,
+                                         easy_drag=True, on_top=True, focus=False, shadow=True,
+                                         background_color="#111418", min_size=(MINI_SIRINA, MINI_VISINA))
+            if okno is None:
+                stanje["okno"] = None
+                return
+            stanje["okno"] = okno
+            okno.events.moved += ob_premiku
+            okno.events.closed += ob_zaprtju
+            okno.events.shown += lambda: _mini_nastavi_macos(okno)
+        except Exception:  # noqa: BLE001
+            logging.exception("mini okno")
+            stanje["okno"] = None
+
+    def odpri():
+        with kljucavnica:
+            if stanje["okno"] is not None:
+                return
+            stanje["okno"] = True        # rezervacija, da dvojni klik ne odpre dveh oken
+        threading.Thread(target=ustvari, name="mini-okno", daemon=True).start()
+
+    def zapri():
+        okno = stanje["okno"]
+        stanje["okno"] = None
+        if okno not in (None, True):
+            try:
+                okno.destroy()
+            except Exception:  # noqa: BLE001
+                logging.exception("mini okno: zapiranje")
+
+    streznik.MINI["odpri"] = odpri
+    streznik.MINI["zapri"] = zapri
+    streznik.MINI["odprto"] = lambda: stanje["okno"] is not None
+    try:
+        glavno.events.closing += zapri       # ob zaprtju glavnega okna se zapre tudi mini okno
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _prepreci_spanje():
